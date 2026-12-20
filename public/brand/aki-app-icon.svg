@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 64 64" fill="none">
+  
+  <defs>
+    <linearGradient id="aki-grad-dark-app-icon" x1="7" y1="12" x2="59" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F4F6FC" />
+      <stop offset="55%" stop-color="#C7D6FF" />
+      <stop offset="100%" stop-color="#6C8CFF" />
+    </linearGradient>
+    <linearGradient id="aki-beacon-dark-app-icon" x1="53.8" y1="12" x2="59" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#63D9E8" />
+      <stop offset="100%" stop-color="#8B6CFF" />
+    </linearGradient>
+    <linearGradient id="aki-bg-dark-app-icon" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#131C2B" />
+      <stop offset="55%" stop-color="#0B1019" />
+      <stop offset="100%" stop-color="#07090F" />
+    </linearGradient>
+    <radialGradient id="aki-glow-dark-app-icon" cx="50%" cy="22%" r="68%">
+      <stop offset="0%" stop-color="#6C8CFF" stop-opacity="0.28" />
+      <stop offset="60%" stop-color="#8B6CFF" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#07090F" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#aki-bg-dark-app-icon)" />
+  <rect x="2" y="2" width="60" height="60" rx="15" fill="url(#aki-glow-dark-app-icon)" />
+  <rect x="2.5" y="2.5" width="59" height="59" rx="14.5" stroke="rgba(108,140,255,0.28)" stroke-width="1" />
+  <g transform="translate(7, 7) scale(0.78)">
+    <path d="M6 52 L21.2 12 L26.8 12 L12.2 52 Z" fill="url(#aki-grad-dark-app-icon)" />
+    <path d="M14.8 35.5 L24.2 35.5 L24.2 40.8 L12.8 40.8 Z" fill="url(#aki-grad-dark-app-icon)" />
+    <path d="M26.2 18.2 L31.8 12 L31.8 52 L26.2 52 Z" fill="url(#aki-grad-dark-app-icon)" />
+    <path d="M34.2 32 L44.2 12 L50.4 12 L39.6 32 L50.4 52 L44.2 52 Z" fill="#6C8CFF" />
+    <path d="M52.8 22.5 L58 22.5 L58 52 L52.8 52 Z" fill="url(#aki-grad-dark-app-icon)" />
+    <path d="M52.8 12 L58 12 L58 16.5 L54.8 19 L52.8 19 Z" fill="url(#aki-beacon-dark-app-icon)" />
+  </g>
+</svg>

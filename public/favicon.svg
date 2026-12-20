@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">
+  
+  <defs>
+    <linearGradient id="aki-grad-dark-favicon" x1="7" y1="12" x2="59" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F4F6FC" />
+      <stop offset="55%" stop-color="#C7D6FF" />
+      <stop offset="100%" stop-color="#6C8CFF" />
+    </linearGradient>
+    <linearGradient id="aki-beacon-dark-favicon" x1="53.8" y1="12" x2="59" y2="52" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#63D9E8" />
+      <stop offset="100%" stop-color="#8B6CFF" />
+    </linearGradient>
+    <linearGradient id="aki-bg-dark-favicon" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#131C2B" />
+      <stop offset="55%" stop-color="#0B1019" />
+      <stop offset="100%" stop-color="#07090F" />
+    </linearGradient>
+    <radialGradient id="aki-glow-dark-favicon" cx="50%" cy="22%" r="68%">
+      <stop offset="0%" stop-color="#6C8CFF" stop-opacity="0.28" />
+      <stop offset="60%" stop-color="#8B6CFF" stop-opacity="0.08" />
+      <stop offset="100%" stop-color="#07090F" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#0B1019" stroke="rgba(108,140,255,0.35)" stroke-width="1.5" />
+  <g transform="translate(5.5, 5.5) scale(0.83)">
+    <path d="M7 52 L22.2 12 L28.2 12 L13.8 52 Z" fill="#F4F6FC" />
+    <path d="M15.4 35 L25.4 35 L25.4 41 L13.4 41 Z" fill="#F4F6FC" />
+    <path d="M27.2 17 L33.2 12 L33.2 52 L27.2 52 Z" fill="#F4F6FC" />
+    <path d="M35.5 32 L45.5 12 L52.2 12 L41.2 32 L52.2 52 L45.5 52 Z" fill="#6C8CFF" />
+    <path d="M54 22.5 L59.5 22.5 L59.5 52 L54 52 Z" fill="#F4F6FC" />
+    <path d="M54 12 L59.5 12 L59.5 19 L54 19 Z" fill="#63D9E8" />
+  </g>
+</svg>

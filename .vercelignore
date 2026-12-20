@@ -1,0 +1,14 @@
+.netlify
+.next
+.git
+node_modules
+data
+tests
+playwright-report
+test-results
+*.log
+*.tsbuildinfo
+.env.local
+.env*.local
+6bf161e5-b2b5-4e04-857c-c65507b70a71.png
+Main logo.png

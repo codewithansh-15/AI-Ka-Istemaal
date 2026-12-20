@@ -1,0 +1,27 @@
+# Dependencies & build artifacts
+node_modules/
+.next/
+out/
+dist/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Local SQLite database & backups
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Audit & test outputs (never publish weakness reports)
+AUDIT.md
+playwright-report/
+test-results/
+coverage/
+
+# Local Netlify & Vercel folders
+.netlify
+.vercel
+*.tsbuildinfo

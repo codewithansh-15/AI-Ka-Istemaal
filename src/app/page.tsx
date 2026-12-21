@@ -1,12 +1,13 @@
 import { listTasks } from "@/lib/db";
-import { getBlogsPersistent, getResourcesPersistent } from "@/lib/cloud-store";
+import { getBlogsPersistent, getResourcesPersistent, isCloudBlobEnabled } from "@/lib/cloud-store";
 import { LandingPage } from "@/components/LandingPage";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
   const [resources, blogs] = await Promise.all([getResourcesPersistent(), getBlogsPersistent()]);
-  const tasks = listTasks();
+  // Avoid booting local SQLite on Vercel cold starts when serving public landing page
+  const tasks = isCloudBlobEnabled() ? [] : listTasks();
 
   const softwareLd = {
     "@context": "https://schema.org",

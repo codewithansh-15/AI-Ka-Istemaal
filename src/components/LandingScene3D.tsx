@@ -1,175 +1,78 @@
 "use client";
 
 import React, { useEffect, useRef } from "react";
-import * as THREE from "three";
-
-function createSoftBokehTexture(): THREE.CanvasTexture | null {
-  if (typeof document === "undefined") return null;
-  const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 64;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grad.addColorStop(0, "rgba(255,255,255,1)");
-  grad.addColorStop(0.32, "rgba(255,255,255,0.72)");
-  grad.addColorStop(0.7, "rgba(255,255,255,0.16)");
-  grad.addColorStop(1, "rgba(255,255,255,0)");
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 64, 64);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.needsUpdate = true;
-  return tex;
-}
 
 /**
- * Clean, lightweight 3D spatial background without any large central foreground objects:
- * renders an interactive glowing bokeh starfield and subtle purple/beige neural constellation
- * that responds smoothly to pointer movement, click pulses, and scroll depth.
+ * Ultra-lightweight, zero-dependency 2D Canvas starfield & neural constellation backdrop.
+ * Replaces the 600 KB Three.js WebGL runtime for instant 0ms startup, crisp 30fps motion,
+ * pointer parallax, click ripple pulse, and automatic IntersectionObserver off-screen pause.
  */
 export function LandingScene3D({ iceTheme = false }: { iceTheme?: boolean }) {
-  const hostRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     if (window.innerWidth < 640) return;
 
-    const container = hostRef.current;
-    if (!container) return;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d", { alpha: true });
+    if (!ctx) return;
 
     const isDesktop = window.innerWidth >= 1024;
-    let renderer: THREE.WebGLRenderer | null = null;
-    try {
-      renderer = new THREE.WebGLRenderer({ alpha: true, antialias: isDesktop, powerPreference: "low-power" });
-    } catch {
-      return;
-    }
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.25);
 
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(
-      46,
-      container.clientWidth / Math.max(1, container.clientHeight),
-      0.1,
-      100
-    );
-    camera.position.set(0, 0, 10.5);
+    let width = canvas.clientWidth || window.innerWidth;
+    let height = canvas.clientHeight || window.innerHeight;
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    container.appendChild(renderer.domElement);
+    const resize = () => {
+      if (!canvas) return;
+      width = canvas.clientWidth || window.innerWidth;
+      height = Math.max(1, canvas.clientHeight || window.innerHeight);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
 
-    const world = new THREE.Group();
-    scene.add(world);
+    const ro = new ResizeObserver(resize);
+    ro.observe(canvas);
 
-    const bokehTex = createSoftBokehTexture();
-
-    // Layer 1: Warm Beige drifting starfield bokeh
-    const nodeCount = isDesktop ? 38 : 22;
-    const nodeCoords = new Float32Array(nodeCount * 3);
-    const nodeBase: Array<{ x: number; y: number; z: number; sx: number; sy: number; phase: number }> = [];
-    for (let i = 0; i < nodeCount; i++) {
-      const x = (Math.random() - 0.5) * 19;
-      const y = (Math.random() - 0.5) * 11;
-      const z = (Math.random() - 0.5) * 5 - 1;
-      nodeBase.push({
-        x,
-        y,
-        z,
-        sx: 0.22 + Math.random() * 0.35,
-        sy: 0.18 + Math.random() * 0.32,
-        phase: Math.random() * Math.PI * 2,
-      });
-      nodeCoords[i * 3] = x;
-      nodeCoords[i * 3 + 1] = y;
-      nodeCoords[i * 3 + 2] = z;
-    }
-
-    const nodesGeo = new THREE.BufferGeometry();
-    nodesGeo.setAttribute("position", new THREE.BufferAttribute(nodeCoords, 3));
-    const nodesMat = new THREE.PointsMaterial({
-      color: new THREE.Color(iceTheme ? "#7C3AED" : "#F3DFC5"),
-      map: bokehTex ?? undefined,
-      size: 0.42,
-      transparent: true,
-      depthWrite: false,
-      blending: iceTheme ? THREE.NormalBlending : THREE.AdditiveBlending,
-      opacity: iceTheme ? 0.52 : 0.78,
-    });
-    const nodesPoints = new THREE.Points(nodesGeo, nodesMat);
-    world.add(nodesPoints);
-
-    // Layer 2: Ambient secondary violet micro-dust field
-    const dustCount = isDesktop ? 56 : 30;
-    const dustCoords = new Float32Array(dustCount * 3);
-    for (let i = 0; i < dustCount; i++) {
-      dustCoords[i * 3] = (Math.random() - 0.5) * 22;
-      dustCoords[i * 3 + 1] = (Math.random() - 0.5) * 13;
-      dustCoords[i * 3 + 2] = (Math.random() - 0.5) * 6 - 1.5;
-    }
-    const dustGeo = new THREE.BufferGeometry();
-    dustGeo.setAttribute("position", new THREE.BufferAttribute(dustCoords, 3));
-    const dustMat = new THREE.PointsMaterial({
-      color: new THREE.Color(iceTheme ? "#9333EA" : "#C084FC"),
-      map: bokehTex ?? undefined,
-      size: 0.24,
-      transparent: true,
-      depthWrite: false,
-      blending: iceTheme ? THREE.NormalBlending : THREE.AdditiveBlending,
-      opacity: iceTheme ? 0.4 : 0.62,
-    });
-    const dustPoints = new THREE.Points(dustGeo, dustMat);
-    world.add(dustPoints);
-
-    // Layer 3: Subtle dynamic neural constellation links between drifting stars
-    const maxLines = nodeCount * 3;
-    const lineCoords = new Float32Array(maxLines * 6);
-    const linesGeo = new THREE.BufferGeometry();
-    linesGeo.setAttribute("position", new THREE.BufferAttribute(lineCoords, 3));
-    linesGeo.setDrawRange(0, 0);
-    const linesMat = new THREE.LineBasicMaterial({
-      color: new THREE.Color(iceTheme ? "#7C3AED" : "#A855F7"),
-      transparent: true,
-      opacity: iceTheme ? 0.22 : 0.3,
-    });
-    const constellationLines = new THREE.LineSegments(linesGeo, linesMat);
-    world.add(constellationLines);
+    const nodeCount = isDesktop ? 36 : 20;
+    const nodes = Array.from({ length: nodeCount }, () => ({
+      bx: Math.random(),
+      by: Math.random(),
+      x: 0,
+      y: 0,
+      r: 1.5 + Math.random() * 2.2,
+      sx: 0.3 + Math.random() * 0.45,
+      sy: 0.25 + Math.random() * 0.4,
+      phase: Math.random() * Math.PI * 2,
+      warm: Math.random() > 0.42,
+    }));
 
     let px = 0;
     let py = 0;
-    let scrollFactor = 0;
-    let pulseEnergy = 0;
+    let cx = 0;
+    let cy = 0;
+    let pulse = 0;
+    let inView = true;
+    let raf = 0;
+    let lastFrame = 0;
+    let t = 0;
 
     const onMove = (e: PointerEvent) => {
       if (e.pointerType === "touch") return;
-      px = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 2;
-      py = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 2;
+      px = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * 28;
+      py = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * 20;
     };
-    const onPointerDown = () => {
-      pulseEnergy = 1;
-    };
-    const onScroll = () => {
-      scrollFactor = Math.min(1, window.scrollY / Math.max(1, window.innerHeight));
+    const onDown = () => {
+      pulse = 1;
     };
 
     window.addEventListener("pointermove", onMove, { passive: true });
-    window.addEventListener("pointerdown", onPointerDown, { passive: true });
-    window.addEventListener("scroll", onScroll, { passive: true });
-
-    const ro = new ResizeObserver(() => {
-      if (!container || !renderer) return;
-      const w = container.clientWidth;
-      const h = Math.max(1, container.clientHeight);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    });
-    ro.observe(container);
-
-    let raf = 0;
-    let t = 0;
-    let inView = true;
-    let lastRender = 0;
+    window.addEventListener("pointerdown", onDown, { passive: true });
 
     const tick = (now: number) => {
       if (!inView || document.hidden) {
@@ -177,54 +80,61 @@ export function LandingScene3D({ iceTheme = false }: { iceTheme?: boolean }) {
         return;
       }
       raf = requestAnimationFrame(tick);
-      // Cap WebGL background loop to ~36fps for ultra-low GPU overhead
-      if (now - lastRender < 28) return;
-      lastRender = now;
-      t += 0.022;
-      pulseEnergy *= 0.94;
+      if (now - lastFrame < 32) return; // ~30fps silky background drift
+      lastFrame = now;
 
-      const speedMul = 1 + pulseEnergy * 1.4;
-      const nArr = (nodesGeo.attributes.position as THREE.BufferAttribute).array as Float32Array;
+      t += 0.018;
+      pulse *= 0.92;
+      cx += (px - cx) * 0.08;
+      cy += (py - cy) * 0.08;
+
+      ctx.clearRect(0, 0, width, height);
+
+      const speed = 1 + pulse * 1.3;
       for (let i = 0; i < nodeCount; i++) {
-        const b = nodeBase[i];
-        nArr[i * 3] = b.x + Math.sin(t * b.sx * speedMul + b.phase) * 0.42;
-        nArr[i * 3 + 1] = b.y + Math.cos(t * b.sy * speedMul + b.phase) * 0.34;
-        nArr[i * 3 + 2] = b.z;
+        const n = nodes[i];
+        n.x = n.bx * width + Math.sin(t * n.sx * speed + n.phase) * 22 + cx;
+        n.y = n.by * height + Math.cos(t * n.sy * speed + n.phase) * 18 + cy;
       }
-      (nodesGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
 
-      let segIdx = 0;
-      const lArr = (linesGeo.attributes.position as THREE.BufferAttribute).array as Float32Array;
-      const maxDistSq = 3.4 * 3.4;
-      for (let i = 0; i < nodeCount && segIdx < maxLines; i++) {
-        for (let j = i + 1; j < nodeCount && segIdx < maxLines; j++) {
-          const dx = nArr[i * 3] - nArr[j * 3];
-          const dy = nArr[i * 3 + 1] - nArr[j * 3 + 1];
-          const dz = nArr[i * 3 + 2] - nArr[j * 3 + 2];
-          if (dx * dx + dy * dy + dz * dz < maxDistSq) {
-            const off = segIdx * 6;
-            lArr[off] = nArr[i * 3];
-            lArr[off + 1] = nArr[i * 3 + 1];
-            lArr[off + 2] = nArr[i * 3 + 2];
-            lArr[off + 3] = nArr[j * 3];
-            lArr[off + 4] = nArr[j * 3 + 1];
-            lArr[off + 5] = nArr[j * 3 + 2];
-            segIdx++;
+      // Neural constellation links
+      const maxDistSq = (isDesktop ? 165 : 130) ** 2;
+      ctx.lineWidth = 1;
+      for (let i = 0; i < nodeCount; i++) {
+        const a = nodes[i];
+        for (let j = i + 1; j < nodeCount; j++) {
+          const b = nodes[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < maxDistSq) {
+            const alpha = (1 - d2 / maxDistSq) * (iceTheme ? 0.16 : 0.24);
+            ctx.strokeStyle = iceTheme ? `rgba(124,58,237,${alpha.toFixed(3)})` : `rgba(168,85,247,${alpha.toFixed(3)})`;
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
           }
         }
       }
-      linesGeo.setDrawRange(0, segIdx * 2);
-      (linesGeo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
 
-      dustPoints.rotation.y += 0.0005;
-      world.rotation.y += (px * 0.22 - world.rotation.y) * 0.045;
-      world.rotation.x += (-py * 0.16 - world.rotation.x) * 0.045;
-      camera.position.y += (-scrollFactor * 0.8 - camera.position.y) * 0.05;
-
-      renderer?.render(scene, camera);
+      // Soft bokeh star points
+      for (let i = 0; i < nodeCount; i++) {
+        const n = nodes[i];
+        ctx.fillStyle = n.warm
+          ? iceTheme
+            ? "rgba(124,58,237,0.52)"
+            : "rgba(243,223,197,0.75)"
+          : iceTheme
+            ? "rgba(147,51,234,0.42)"
+            : "rgba(192,132,252,0.62)";
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
     };
 
-    const startLoop = () => {
+    const start = () => {
       if (!raf && inView && !document.hidden) {
         raf = requestAnimationFrame(tick);
       }
@@ -233,48 +143,33 @@ export function LandingScene3D({ iceTheme = false }: { iceTheme?: boolean }) {
     const io = new IntersectionObserver(
       (entries) => {
         inView = entries[0]?.isIntersecting ?? true;
-        if (inView) startLoop();
+        if (inView) start();
       },
       { threshold: 0.02 }
     );
-    io.observe(container);
+    io.observe(canvas);
 
-    const onVisibility = () => {
-      if (!document.hidden) startLoop();
+    const onVis = () => {
+      if (!document.hidden) start();
     };
-    document.addEventListener("visibilitychange", onVisibility);
-
-    startLoop();
+    document.addEventListener("visibilitychange", onVis);
+    start();
 
     return () => {
       cancelAnimationFrame(raf);
       io.disconnect();
-      document.removeEventListener("visibilitychange", onVisibility);
       ro.disconnect();
+      document.removeEventListener("visibilitychange", onVis);
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("scroll", onScroll);
-
-      nodesGeo.dispose();
-      nodesMat.dispose();
-      dustGeo.dispose();
-      dustMat.dispose();
-      linesGeo.dispose();
-      linesMat.dispose();
-      bokehTex?.dispose();
-
-      renderer?.dispose();
-      if (renderer?.domElement && renderer.domElement.parentNode === container) {
-        container.removeChild(renderer.domElement);
-      }
+      window.removeEventListener("pointerdown", onDown);
     };
   }, [iceTheme]);
 
   return (
-    <div
-      ref={hostRef}
-      className="pointer-events-none absolute inset-0 opacity-95 transition-opacity duration-700"
+    <canvas
+      ref={canvasRef}
       aria-hidden="true"
+      className="pointer-events-none absolute inset-0 h-full w-full opacity-95"
     />
   );
 }

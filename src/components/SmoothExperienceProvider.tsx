@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import Lenis from "lenis";
 
 const INTERACTIVE_SELECTOR =
   'a, button, [role="button"], [role="tab"], summary, label[for], select, .cursor-pointer';
@@ -68,47 +67,10 @@ export function SmoothExperienceProvider() {
     };
   }, []);
 
-  // 1. Snappy, ultra-smooth global Lenis scroll (zero GSAP bundle weight on non-landing routes)
+  // 1. Zero-overhead native hardware-composited smooth anchor scrolling (0% idle CPU)
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReduced) return;
 
-    const lenis = new Lenis({
-      lerp: 0.12,
-      smoothWheel: true,
-      wheelMultiplier: 1.0,
-      touchMultiplier: 1.15,
-      syncTouch: false,
-      infinite: false,
-      prevent: (node) => {
-        let el: HTMLElement | null = node;
-        while (el && el !== document.body && el !== document.documentElement) {
-          if (el.hasAttribute("data-lenis-prevent")) return true;
-          const style = window.getComputedStyle(el);
-          const overflowY = style.overflowY;
-          if (
-            (overflowY === "auto" || overflowY === "scroll") &&
-            el.scrollHeight > el.clientHeight + 2
-          ) {
-            return true;
-          }
-          el = el.parentElement;
-        }
-        return false;
-      },
-    });
-
-    let rafId = 0;
-    const raf = (time: number) => {
-      if (!document.hidden) {
-        lenis.raf(time);
-      }
-      rafId = requestAnimationFrame(raf);
-    };
-    rafId = requestAnimationFrame(raf);
-
-    // Silky anchor link scrolling for in-page navigation
     const onAnchorClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       const anchor = target?.closest?.('a[href^="#"]') as HTMLAnchorElement | null;
@@ -118,18 +80,16 @@ export function SmoothExperienceProvider() {
       const dest = document.querySelector(hash) as HTMLElement | null;
       if (!dest) return;
       e.preventDefault();
-      lenis.scrollTo(dest, { offset: -92, duration: 0.85 });
+      const top = dest.getBoundingClientRect().top + window.scrollY - 92;
+      window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
       if (window.history?.pushState) {
         window.history.pushState(null, "", hash);
       }
     };
 
     document.addEventListener("click", onAnchorClick);
-
     return () => {
       document.removeEventListener("click", onAnchorClick);
-      cancelAnimationFrame(rafId);
-      lenis.destroy();
     };
   }, []);
 

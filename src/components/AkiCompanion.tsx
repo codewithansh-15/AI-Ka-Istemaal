@@ -113,16 +113,17 @@ export function AkiCompanion({ iceTheme = false }: { iceTheme?: boolean }) {
         raf = 0;
         return;
       }
-      raf = requestAnimationFrame(tick);
-      // Throttle SVG DOM updates (~30fps active, ~20fps idle) for silky look at minimal CPU cost
-      const interval = hoveredRef.current || happyRef.current ? 28 : 42;
-      if (now - lastFrame < interval) return;
+      // Throttle SVG updates (~30fps) and sleep automatically when settled & idle
+      if (now - lastFrame < 32) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
       lastFrame = now;
       const c = current.current;
       const t = target.current;
       const elapsed = (now - startTime) * 0.001;
 
-      t.scrollBounce *= 0.84;
+      t.scrollBounce *= 0.8;
 
       if (prefersReduced) {
         t.rightArmRot = hoveredRef.current || happyRef.current ? -148 : -15;
@@ -137,22 +138,21 @@ export function AkiCompanion({ iceTheme = false }: { iceTheme?: boolean }) {
         t.wristRot = Math.sin(elapsed * 9.5) * 18;
         t.leftArmRot = 18 + Math.sin(elapsed * 2.2) * 3;
       } else {
-        t.rightArmRot = -15 + Math.sin(elapsed * 1.8) * 3;
-        t.wristRot = Math.sin(elapsed * 1.8) * 2;
-        t.leftArmRot = 15 - Math.sin(elapsed * 1.8) * 3;
+        t.rightArmRot = -15;
+        t.wristRot = 0;
+        t.leftArmRot = 15;
       }
 
-      c.ex += (t.ex - c.ex) * 0.2;
-      c.ey += (t.ey - c.ey) * 0.2;
-      c.headX += (t.headX - c.headX) * 0.12;
-      c.headY += (t.headY - c.headY) * 0.12;
-      c.headRot += (t.headRot - c.headRot) * 0.12;
-      c.scrollBounce += (t.scrollBounce - c.scrollBounce) * 0.22;
-      c.rightArmRot += (t.rightArmRot - c.rightArmRot) * 0.18;
-      c.wristRot += (t.wristRot - c.wristRot) * 0.24;
-      c.leftArmRot += (t.leftArmRot - c.leftArmRot) * 0.16;
+      c.ex += (t.ex - c.ex) * 0.24;
+      c.ey += (t.ey - c.ey) * 0.24;
+      c.headX += (t.headX - c.headX) * 0.16;
+      c.headY += (t.headY - c.headY) * 0.16;
+      c.headRot += (t.headRot - c.headRot) * 0.16;
+      c.scrollBounce += (t.scrollBounce - c.scrollBounce) * 0.26;
+      c.rightArmRot += (t.rightArmRot - c.rightArmRot) * 0.22;
+      c.wristRot += (t.wristRot - c.wristRot) * 0.28;
+      c.leftArmRot += (t.leftArmRot - c.leftArmRot) * 0.2;
 
-      // Direct SVG attribute updates eliminate 60fps React re-renders completely
       bounceGroupRef.current?.setAttribute("transform", `translate(0, ${(c.scrollBounce * 0.55).toFixed(2)})`);
       torsoGroupRef.current?.setAttribute(
         "transform",
@@ -168,21 +168,54 @@ export function AkiCompanion({ iceTheme = false }: { iceTheme?: boolean }) {
       const eyeTransform = `translate(${c.ex.toFixed(2)}, ${c.ey.toFixed(2)})`;
       leftIrisRef.current?.setAttribute("transform", eyeTransform);
       rightIrisRef.current?.setAttribute("transform", eyeTransform);
+
+      const settled =
+        !hoveredRef.current &&
+        !happyRef.current &&
+        Math.abs(t.ex - c.ex) < 0.05 &&
+        Math.abs(t.ey - c.ey) < 0.05 &&
+        Math.abs(t.headX - c.headX) < 0.05 &&
+        Math.abs(t.scrollBounce) < 0.05 &&
+        Math.abs(t.rightArmRot - c.rightArmRot) < 0.08;
+
+      if (!settled) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        raf = 0;
+      }
     };
 
-    const onVisibility = () => {
-      if (!document.hidden && !raf) {
+    const wake = () => {
+      if (!raf && !document.hidden) {
         raf = requestAnimationFrame(tick);
       }
     };
+
+    const onPointerMoveWake = (e: PointerEvent) => {
+      onPointerMove(e);
+      wake();
+    };
+    const onScrollWake = () => {
+      onScroll();
+      wake();
+    };
+
+    window.removeEventListener("pointermove", onPointerMove);
+    window.removeEventListener("scroll", onScroll);
+    window.addEventListener("pointermove", onPointerMoveWake, { passive: true });
+    window.addEventListener("scroll", onScrollWake, { passive: true });
+
+    const onVisibility = () => {
+      if (!document.hidden) wake();
+    };
     document.addEventListener("visibilitychange", onVisibility);
-    raf = requestAnimationFrame(tick);
+    wake();
 
     return () => {
       cancelAnimationFrame(raf);
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("pointermove", onPointerMoveWake);
+      window.removeEventListener("scroll", onScrollWake);
       window.removeEventListener("resize", updateAnchor);
     };
   }, []);

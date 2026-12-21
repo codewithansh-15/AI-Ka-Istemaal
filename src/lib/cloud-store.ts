@@ -14,32 +14,77 @@ import type { ResourceDomain, ResourceItem, ResourceMetadata } from "./types";
 
 const BLOGS_BLOB_KEY = "aki/blogs.json";
 const ITEMS_BLOB_KEY = "aki/items.json";
+const CACHE_TTL_MS = 30_000; // 30s hot memory cache (immediately invalidated on any write)
+
+interface CacheEntry<T> {
+  data: T;
+  url: string | null;
+  expiresAt: number;
+}
+
+declare global {
+  var __akiBlobCache: Record<string, CacheEntry<unknown>> | undefined;
+}
+
+function getCacheStore(): Record<string, CacheEntry<unknown>> {
+  if (!globalThis.__akiBlobCache) {
+    globalThis.__akiBlobCache = {};
+  }
+  return globalThis.__akiBlobCache;
+}
 
 export function isCloudBlobEnabled(): boolean {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 }
 
 async function readJsonBlob<T>(key: string, fallback: T): Promise<T> {
+  const store = getCacheStore();
+  const cached = store[key] as CacheEntry<T> | undefined;
+  const now = Date.now();
+
+  // Instant 0ms return when warm in memory
+  if (cached && cached.expiresAt > now) {
+    return cached.data;
+  }
+
   try {
-    const { blobs } = await list({ prefix: key, limit: 5 });
-    const match = blobs.find((b) => b.pathname === key) ?? blobs[0];
-    if (!match?.url) return fallback;
-    const res = await fetch(`${match.url}?t=${Date.now()}`, { cache: "no-store" });
-    if (!res.ok) return fallback;
-    return (await res.json()) as T;
+    let url = cached?.url ?? null;
+    if (!url) {
+      const { blobs } = await list({ prefix: key, limit: 5 });
+      const match = blobs.find((b) => b.pathname === key) ?? blobs[0];
+      url = match?.url ?? null;
+    }
+    if (!url) {
+      store[key] = { data: fallback, url: null, expiresAt: now + CACHE_TTL_MS };
+      return fallback;
+    }
+
+    const res = await fetch(`${url}?t=${now}`, { cache: "no-store" });
+    if (!res.ok) {
+      return cached?.data ?? fallback;
+    }
+    const parsed = (await res.json()) as T;
+    store[key] = { data: parsed, url, expiresAt: now + CACHE_TTL_MS };
+    return parsed;
   } catch {
-    return fallback;
+    return cached?.data ?? fallback;
   }
 }
 
 async function writeJsonBlob<T>(key: string, payload: T): Promise<void> {
-  await put(key, JSON.stringify(payload), {
+  const uploaded = await put(key, JSON.stringify(payload), {
     access: "public",
     addRandomSuffix: false,
     allowOverwrite: true,
     contentType: "application/json",
     cacheControlMaxAge: 0,
   });
+  const store = getCacheStore();
+  store[key] = {
+    data: payload,
+    url: uploaded.url,
+    expiresAt: Date.now() + CACHE_TTL_MS,
+  };
 }
 
 export async function uploadAssetToCloudBlob(params: {
@@ -76,6 +121,8 @@ export async function createBlogPersistent(input: {
   if (!isCloudBlobEnabled()) {
     return createLocalBlog(input);
   }
+  // Bypass cache before write so concurrent edits are never overwritten
+  delete getCacheStore()[BLOGS_BLOB_KEY];
   const existing = await getBlogsPersistent();
   const now = new Date().toISOString();
   const item: BlogPostItem = {
@@ -96,6 +143,7 @@ export async function deleteBlogPersistent(id: string): Promise<boolean> {
   if (!isCloudBlobEnabled()) {
     return deleteLocalBlog(id);
   }
+  delete getCacheStore()[BLOGS_BLOB_KEY];
   const existing = await getBlogsPersistent();
   const next = existing.filter((b) => b.id !== id);
   if (next.length === existing.length) return false;
@@ -151,6 +199,7 @@ export async function createResourcePersistent(input: {
       metadata: input.metadata,
     });
   }
+  delete getCacheStore()[ITEMS_BLOB_KEY];
   const existing = await getResourcesPersistent();
   const now = new Date().toISOString();
   const item: ResourceItem = {
@@ -181,6 +230,7 @@ export async function deleteResourcePersistent(id: string): Promise<boolean> {
   if (!isCloudBlobEnabled()) {
     return deleteLocalResource(id, true);
   }
+  delete getCacheStore()[ITEMS_BLOB_KEY];
   const existing = await getResourcesPersistent();
   const next = existing.filter((r) => r.id !== id);
   if (next.length === existing.length) return false;

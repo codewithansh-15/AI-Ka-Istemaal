@@ -13,8 +13,6 @@ import {
   ChevronRight,
   Clock,
   Eye,
-  LayoutGrid,
-  Rows3,
   Search,
   Share2,
   Sparkles,
@@ -25,8 +23,6 @@ import { AkiLogo } from "./AkiLogo";
 import type { BlogPostItem } from "@/lib/db";
 import { MOTION_EASE } from "@/lib/motion";
 
-const TOTAL_GRID_SLOTS = 60; // 3 columns × 20 vertical rows scrolling down
-
 function estimateReadMinutes(text: string): number {
   const words = text.trim().split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.ceil(words / 180));
@@ -36,7 +32,6 @@ export function BlogsView({ initialBlogs }: { initialBlogs: BlogPostItem[] }) {
   const [blogs, setBlogs] = useState<BlogPostItem[]>(initialBlogs);
   const [activeBlog, setActiveBlog] = useState<BlogPostItem | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [viewMode, setViewMode] = useState<"grid" | "published">("published");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Sync automatically when server data refreshes via aki_live_sync
@@ -109,15 +104,6 @@ export function BlogsView({ initialBlogs }: { initialBlogs: BlogPostItem[] }) {
       });
   }, [blogs, searchQuery]);
 
-  const gridSlots = useMemo(() => {
-    const count = Math.max(TOTAL_GRID_SLOTS, sortedBlogs.length);
-    return Array.from({ length: count }, (_, index) => ({
-      index,
-      slotLabel: String(index + 1).padStart(2, "0"),
-      blog: sortedBlogs[index] ?? null,
-    }));
-  }, [sortedBlogs]);
-
   const activeIdx = activeBlog ? sortedBlogs.findIndex((b) => b.id === activeBlog.id) : -1;
 
   const handleShareLink = async (blog: BlogPostItem) => {
@@ -185,7 +171,7 @@ export function BlogsView({ initialBlogs }: { initialBlogs: BlogPostItem[] }) {
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative min-w-[200px] flex-1 sm:w-56 sm:flex-none">
+            <div className="relative min-w-[220px] flex-1 sm:w-64 sm:flex-none">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-muted)]" />
               <input
                 value={searchQuery}
@@ -195,177 +181,84 @@ export function BlogsView({ initialBlogs }: { initialBlogs: BlogPostItem[] }) {
                 className="w-full rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] py-2 pl-9 pr-3.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none focus:border-[var(--accent-primary)]"
               />
             </div>
-
-            <div className="inline-flex rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewMode("published")}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 font-mono-tech text-[10px] font-bold transition-colors cursor-pointer ${
-                  viewMode === "published"
-                    ? "bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-[#FAF5EE]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                <Rows3 className="h-3 w-3" /> Published ({sortedBlogs.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewMode("grid")}
-                className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 font-mono-tech text-[10px] font-bold transition-colors cursor-pointer ${
-                  viewMode === "grid"
-                    ? "bg-gradient-to-r from-[#7C3AED] to-[#A855F7] text-[#FAF5EE]"
-                    : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                }`}
-              >
-                <LayoutGrid className="h-3 w-3" /> Full 3×20 Grid
-              </button>
-            </div>
+            <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-3.5 py-2 font-mono-tech text-[10px] font-bold uppercase tracking-wider text-[#E6D3B8]">
+              {sortedBlogs.length} {sortedBlogs.length === 1 ? "Blog" : "Blogs"} • Latest First
+            </span>
           </div>
         </div>
 
-        {/* Vertical 3-Column Grid with Generous Margins (scroll down, never sideways) */}
-        {viewMode === "published" ? (
-          sortedBlogs.length === 0 ? (
-            <div className="aki-glass-panel mt-10 flex flex-col items-center justify-center rounded-[26px] border border-dashed border-[var(--border-subtle)] px-6 py-16 text-center">
-              <Sparkles className="h-7 w-7 text-[var(--accent-primary)]" />
-              <h2 className="mt-3 font-heading text-lg font-extrabold text-[var(--text-primary)]">
-                {searchQuery ? "No matching blogs found" : "No daily blogs published yet"}
-              </h2>
-              <p className="mt-1 max-w-md text-xs text-[var(--text-secondary)]">
-                {searchQuery
-                  ? "Try a different search keyword."
-                  : "Publish your first story from the AKI Admin Studio and it will appear here immediately."}
-              </p>
-            </div>
-          ) : (
-            <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {sortedBlogs.map((blog, idx) => (
-                <motion.article
-                  key={blog.id}
-                  initial={{ opacity: 0, y: 16 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.35, delay: Math.min(idx * 0.04, 0.25), ease: MOTION_EASE }}
-                  onClick={() => void openBlog(blog)}
-                  className="aki-glass-panel aki-liquid-card group flex cursor-pointer flex-col overflow-hidden rounded-[24px] transition-all duration-300 hover:-translate-y-1.5 hover:border-[#A855F7]/65 hover:shadow-[0_18px_40px_-16px_rgba(168,85,247,0.45)]"
-                >
-                  <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--bg-secondary)]">
-                    {blog.imageUrl ? (
-                      <img
-                        src={blog.imageUrl}
-                        alt={blog.title}
-                        referrerPolicy="no-referrer"
-                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#2B1554] via-[#150D29] to-[#090612]">
-                        <BookOpen className="h-9 w-9 text-[#C084FC]/50" />
-                      </div>
-                    )}
-                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090612]/80 via-transparent to-transparent" />
-                    <span className="absolute left-3 top-3 rounded-full border border-[#E6D3B8]/35 bg-[#090612]/75 px-2.5 py-0.5 font-mono-tech text-[9px] font-bold uppercase tracking-widest text-[#E6D3B8] backdrop-blur-md">
-                      {idx === 0 ? "LATEST" : `#${String(idx + 1).padStart(2, "0")}`}
-                    </span>
-                    <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#090612]/75 px-2.5 py-0.5 font-mono-tech text-[10px] font-semibold text-[#E6D3B8] backdrop-blur-md">
-                      <Eye className="h-3 w-3 text-[#C084FC]" /> {blog.views}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-1 flex-col justify-between p-5">
-                    <div>
-                      <div className="flex items-center gap-2 font-mono-tech text-[10px] text-[var(--text-muted)]">
-                        <span>{new Date(blog.createdAt).toLocaleDateString()}</span>
-                        <span>•</span>
-                        <span>{estimateReadMinutes(blog.description)} min read</span>
-                      </div>
-                      <h2 className="mt-1.5 line-clamp-2 font-heading text-lg font-black leading-snug text-[var(--text-primary)] group-hover:text-[#E6D3B8] transition-colors">
-                        {blog.title}
-                      </h2>
-                      <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-                        {blog.description}
-                      </p>
-                    </div>
-
-                    <div className="mt-5 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 font-mono-tech text-[10px]">
-                      <span className="inline-flex items-center gap-1 text-[#E6D3B8]">
-                        <User className="h-3 w-3 text-[#C084FC]" /> {blog.postedBy}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-heading font-bold text-[var(--accent-primary)]">
-                        Read Story <ArrowUpRight className="h-3.5 w-3.5" />
-                      </span>
-                    </div>
-                  </div>
-                </motion.article>
-              ))}
-            </div>
-          )
+        {/* Vertical 3-Column Grid (Latest First, Generous Side Margins) */}
+        {sortedBlogs.length === 0 ? (
+          <div className="aki-glass-panel mt-10 flex flex-col items-center justify-center rounded-[26px] border border-dashed border-[var(--border-subtle)] px-6 py-16 text-center">
+            <Sparkles className="h-7 w-7 text-[var(--accent-primary)]" />
+            <h2 className="mt-3 font-heading text-lg font-extrabold text-[var(--text-primary)]">
+              {searchQuery ? "No matching blogs found" : "No daily blogs published yet"}
+            </h2>
+            <p className="mt-1 max-w-md text-xs text-[var(--text-secondary)]">
+              {searchQuery
+                ? "Try a different search keyword."
+                : "Publish your first story from the AKI Admin Studio and it will appear here immediately."}
+            </p>
+          </div>
         ) : (
-          /* Full 3-Column × 20-Row Vertical Grid (scrolls down cleanly with full margins) */
           <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {gridSlots.map(({ index, slotLabel, blog }) => {
-              if (blog) {
-                return (
-                  <article
-                    key={blog.id}
-                    onClick={() => void openBlog(blog)}
-                    className="aki-glass-panel aki-liquid-card group flex cursor-pointer flex-col overflow-hidden rounded-[24px] border border-[var(--border-default)] transition-all duration-300 hover:-translate-y-1.5 hover:border-[#A855F7]/70 hover:shadow-[0_18px_40px_-16px_rgba(168,85,247,0.45)]"
-                  >
-                    <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-[var(--bg-secondary)]">
-                      {blog.imageUrl ? (
-                        <img
-                          src={blog.imageUrl}
-                          alt={blog.title}
-                          referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-                        />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#2B1554] via-[#150D29] to-[#090612]">
-                          <BookOpen className="h-8 w-8 text-[#C084FC]/60" />
-                        </div>
-                      )}
-                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090612]/80 via-transparent to-transparent" />
-                      <span className="absolute left-3 top-3 rounded-full border border-[#E6D3B8]/35 bg-[#090612]/75 px-2.5 py-0.5 font-mono-tech text-[9px] font-bold uppercase tracking-widest text-[#E6D3B8] backdrop-blur-md">
-                        {index === 0 ? "LATEST" : `#${slotLabel}`}
-                      </span>
-                      <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#090612]/75 px-2.5 py-0.5 font-mono-tech text-[10px] font-semibold text-[#FAF5EE] backdrop-blur-md">
-                        <Eye className="h-3 w-3 text-[#C084FC]" /> {blog.views}
-                      </span>
+            {sortedBlogs.map((blog, idx) => (
+              <motion.article
+                key={blog.id}
+                initial={{ opacity: 0, y: 16 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: Math.min(idx * 0.04, 0.25), ease: MOTION_EASE }}
+                onClick={() => void openBlog(blog)}
+                className="aki-glass-panel aki-liquid-card group flex cursor-pointer flex-col overflow-hidden rounded-[24px] transition-all duration-300 hover:-translate-y-1.5 hover:border-[#A855F7]/65 hover:shadow-[0_18px_40px_-16px_rgba(168,85,247,0.45)]"
+              >
+                <div className="relative aspect-[16/10] w-full overflow-hidden bg-[var(--bg-secondary)]">
+                  {blog.imageUrl ? (
+                    <img
+                      src={blog.imageUrl}
+                      alt={blog.title}
+                      referrerPolicy="no-referrer"
+                      className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#2B1554] via-[#150D29] to-[#090612]">
+                      <BookOpen className="h-9 w-9 text-[#C084FC]/50" />
                     </div>
-
-                    <div className="flex flex-1 flex-col justify-between p-5">
-                      <div>
-                        <h2 className="line-clamp-2 font-heading text-lg font-black leading-snug text-[var(--text-primary)] group-hover:text-[#E6D3B8] transition-colors">
-                          {blog.title}
-                        </h2>
-                        <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[var(--text-secondary)]">
-                          {blog.description}
-                        </p>
-                      </div>
-
-                      <div className="mt-4 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 font-mono-tech text-[10px] text-[var(--text-muted)]">
-                        <span className="inline-flex items-center gap-1 truncate text-[#E6D3B8]">
-                          <User className="h-3 w-3 text-[#C084FC]" /> {blog.postedBy}
-                        </span>
-                        <span className="inline-flex items-center gap-0.5 font-heading font-bold text-[var(--accent-primary)]">
-                          Read <ArrowUpRight className="h-3 w-3" />
-                        </span>
-                      </div>
-                    </div>
-                  </article>
-                );
-              }
-
-              return (
-                <div
-                  key={`all-blog-slot-${slotLabel}`}
-                  className="flex min-h-[240px] flex-col items-center justify-center rounded-[24px] border border-dashed border-[var(--border-subtle)]/55 bg-[var(--bg-surface)]/25 p-6 text-center opacity-60"
-                >
-                  <Sparkles className="h-4 w-4 text-[#A855F7]/45" />
-                  <span className="mt-2 font-mono-tech text-[10px] font-bold uppercase tracking-[0.22em] text-[var(--text-muted)]">
-                    SLOT #{slotLabel}
+                  )}
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#090612]/80 via-transparent to-transparent" />
+                  <span className="absolute left-3 top-3 rounded-full border border-[#E6D3B8]/35 bg-[#090612]/75 px-2.5 py-0.5 font-mono-tech text-[9px] font-bold uppercase tracking-widest text-[#E6D3B8] backdrop-blur-md">
+                    {idx === 0 ? "LATEST" : `#${String(idx + 1).padStart(2, "0")}`}
+                  </span>
+                  <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full border border-white/15 bg-[#090612]/75 px-2.5 py-0.5 font-mono-tech text-[10px] font-semibold text-[#E6D3B8] backdrop-blur-md">
+                    <Eye className="h-3 w-3 text-[#C084FC]" /> {blog.views}
                   </span>
                 </div>
-              );
-            })}
+
+                <div className="flex flex-1 flex-col justify-between p-5">
+                  <div>
+                    <div className="flex items-center gap-2 font-mono-tech text-[10px] text-[var(--text-muted)]">
+                      <span>{new Date(blog.createdAt).toLocaleDateString()}</span>
+                      <span>•</span>
+                      <span>{estimateReadMinutes(blog.description)} min read</span>
+                    </div>
+                    <h2 className="mt-1.5 line-clamp-2 font-heading text-lg font-black leading-snug text-[var(--text-primary)] group-hover:text-[#E6D3B8] transition-colors">
+                      {blog.title}
+                    </h2>
+                    <p className="mt-2 line-clamp-3 text-xs leading-relaxed text-[var(--text-secondary)]">
+                      {blog.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-5 flex items-center justify-between border-t border-[var(--border-subtle)] pt-3 font-mono-tech text-[10px]">
+                    <span className="inline-flex items-center gap-1 text-[#E6D3B8]">
+                      <User className="h-3 w-3 text-[#C084FC]" /> {blog.postedBy}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-heading font-bold text-[var(--accent-primary)]">
+                      Read Story <ArrowUpRight className="h-3.5 w-3.5" />
+                    </span>
+                  </div>
+                </div>
+              </motion.article>
+            ))}
           </div>
         )}
       </main>

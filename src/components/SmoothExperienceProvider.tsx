@@ -3,8 +3,6 @@
 import React, { useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Lenis from "lenis";
-import gsap from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 
 const INTERACTIVE_SELECTOR =
   'a, button, [role="button"], [role="tab"], summary, label[for], select, .cursor-pointer';
@@ -70,23 +68,20 @@ export function SmoothExperienceProvider() {
     };
   }, []);
 
-  // 1. Ultra-smooth global Lenis scroll synced to GSAP's single RAF ticker
+  // 1. Snappy, ultra-smooth global Lenis scroll (zero GSAP bundle weight on non-landing routes)
   useEffect(() => {
     if (typeof window === "undefined") return;
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (prefersReduced) return;
 
-    gsap.registerPlugin(ScrollTrigger);
-
     const lenis = new Lenis({
-      lerp: 0.075,
+      lerp: 0.12,
       smoothWheel: true,
-      wheelMultiplier: 0.92,
+      wheelMultiplier: 1.0,
       touchMultiplier: 1.15,
       syncTouch: false,
       infinite: false,
       prevent: (node) => {
-        // Allow inner scrollable panels (modals, chat message lists, code blocks) to scroll natively
         let el: HTMLElement | null = node;
         while (el && el !== document.body && el !== document.documentElement) {
           if (el.hasAttribute("data-lenis-prevent")) return true;
@@ -104,15 +99,16 @@ export function SmoothExperienceProvider() {
       },
     });
 
-    lenis.on("scroll", ScrollTrigger.update);
-
-    const onTick = (time: number) => {
-      lenis.raf(time * 1000);
+    let rafId = 0;
+    const raf = (time: number) => {
+      if (!document.hidden) {
+        lenis.raf(time);
+      }
+      rafId = requestAnimationFrame(raf);
     };
-    gsap.ticker.add(onTick);
-    gsap.ticker.lagSmoothing(0);
+    rafId = requestAnimationFrame(raf);
 
-    // Silky anchor link scrolling for in-page navigation (#ai-engine, #latest-projects, #features, etc.)
+    // Silky anchor link scrolling for in-page navigation
     const onAnchorClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       const anchor = target?.closest?.('a[href^="#"]') as HTMLAnchorElement | null;
@@ -122,7 +118,7 @@ export function SmoothExperienceProvider() {
       const dest = document.querySelector(hash) as HTMLElement | null;
       if (!dest) return;
       e.preventDefault();
-      lenis.scrollTo(dest, { offset: -92, duration: 1.15 });
+      lenis.scrollTo(dest, { offset: -92, duration: 0.85 });
       if (window.history?.pushState) {
         window.history.pushState(null, "", hash);
       }
@@ -132,7 +128,7 @@ export function SmoothExperienceProvider() {
 
     return () => {
       document.removeEventListener("click", onAnchorClick);
-      gsap.ticker.remove(onTick);
+      cancelAnimationFrame(rafId);
       lenis.destroy();
     };
   }, []);

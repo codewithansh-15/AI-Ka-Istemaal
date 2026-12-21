@@ -68,16 +68,22 @@ export function AkiCompanion({ iceTheme = false }: { iceTheme?: boolean }) {
 
     let lastScrollY = window.scrollY;
     const startTime = performance.now();
+    let cachedCx = 90;
+    let cachedCy = window.innerHeight - 100;
 
-    const onPointerMove = (e: PointerEvent) => {
-      if (prefersReduced) return;
+    const updateAnchor = () => {
       const el = rootRef.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      const cx = rect.left + rect.width * 0.5;
-      const cy = rect.top + rect.height * 0.34;
-      const dx = e.clientX - cx;
-      const dy = e.clientY - cy;
+      cachedCx = rect.left + rect.width * 0.5;
+      cachedCy = rect.top + rect.height * 0.34;
+    };
+    updateAnchor();
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (prefersReduced || e.pointerType === "touch") return;
+      const dx = e.clientX - cachedCx;
+      const dy = e.clientY - cachedCy;
       const dist = Math.hypot(dx, dy);
       const angle = Math.atan2(dy, dx);
 
@@ -98,14 +104,20 @@ export function AkiCompanion({ iceTheme = false }: { iceTheme?: boolean }) {
 
     window.addEventListener("pointermove", onPointerMove, { passive: true });
     window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", updateAnchor, { passive: true });
 
     let raf = 0;
+    let lastFrame = 0;
     const tick = (now: number) => {
       if (document.hidden) {
         raf = 0;
         return;
       }
       raf = requestAnimationFrame(tick);
+      // Throttle SVG DOM updates (~30fps active, ~20fps idle) for silky look at minimal CPU cost
+      const interval = hoveredRef.current || happyRef.current ? 28 : 42;
+      if (now - lastFrame < interval) return;
+      lastFrame = now;
       const c = current.current;
       const t = target.current;
       const elapsed = (now - startTime) * 0.001;
@@ -171,6 +183,7 @@ export function AkiCompanion({ iceTheme = false }: { iceTheme?: boolean }) {
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("pointermove", onPointerMove);
       window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", updateAnchor);
     };
   }, []);
 

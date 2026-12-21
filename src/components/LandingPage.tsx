@@ -31,22 +31,35 @@ import {
 import { CalendarEventItem, GoalItem, ResourceItem, TaskItem } from "@/lib/types";
 import type { BlogPostItem, SiteUserProfile } from "@/lib/db";
 import { AkiLogo } from "./AkiLogo";
-import { AkiCompanion } from "./AkiCompanion";
-import { AuthModal } from "./AuthModal";
 import { Badge, Button } from "./ui/primitives";
 import { ShowcaseVariant, ShowcaseWindowCard3D } from "./ui/ShowcaseWindowCard3D";
 import { Navbar3DDock } from "./ui/Navbar3DDock";
 import { AnimatedStatNumber, MagneticWrap } from "./ui/FuturisticEffectsLayer";
-import { VisualAtlasSection } from "./ui/VisualAtlasSection";
 import { LatestProjectsSlider } from "./ui/LatestProjectsSlider";
 import { LatestBlogsSection } from "./ui/LatestBlogsSection";
-import { WorkflowChronicleSection } from "./ui/WorkflowChronicleSection";
-import { UniqueAkiFooter } from "./ui/UniqueAkiFooter";
 import { MOTION_EASE } from "@/lib/motion";
 
 const LandingScene3D = dynamic(() => import("./LandingScene3D").then((m) => m.LandingScene3D), {
   ssr: false,
 });
+const AkiCompanion = dynamic(() => import("./AkiCompanion").then((m) => m.AkiCompanion), {
+  ssr: false,
+});
+const AuthModal = dynamic(() => import("./AuthModal").then((m) => m.AuthModal), {
+  ssr: false,
+});
+const VisualAtlasSection = dynamic(
+  () => import("./ui/VisualAtlasSection").then((m) => m.VisualAtlasSection),
+  { ssr: true }
+);
+const WorkflowChronicleSection = dynamic(
+  () => import("./ui/WorkflowChronicleSection").then((m) => m.WorkflowChronicleSection),
+  { ssr: true }
+);
+const UniqueAkiFooter = dynamic(
+  () => import("./ui/UniqueAkiFooter").then((m) => m.UniqueAkiFooter),
+  { ssr: true }
+);
 
 interface LandingPageProps {
   resources: ResourceItem[];
@@ -1037,8 +1050,8 @@ export function LandingPage({ resources, blogs, stats }: LandingPageProps) {
         </div>
       </section>
 
-      {/* Compact 5-Card Bento Architecture */}
-      <section id="features" className="mx-auto max-w-6xl px-4 py-16 sm:px-8">
+      {/* Compact 6-Card Bento Architecture */}
+      <section id="features" className="aki-defer-section mx-auto max-w-6xl px-4 py-16 sm:px-8">
         <div className="gsap-section-reveal max-w-2xl">
           <span className="inline-flex items-center gap-1.5 font-mono-tech text-xs font-semibold uppercase tracking-[0.2em] text-[var(--accent-primary)]">
             <Sparkles className="h-3.5 w-3.5" /> Explore AKI Architecture
@@ -1106,17 +1119,25 @@ export function LandingPage({ resources, blogs, stats }: LandingPageProps) {
       <div aria-hidden="true" className="relative h-px w-full bg-gradient-to-r from-transparent via-[#A855F7]/45 to-transparent" />
 
       {/* Daily Blogs Showcase on Main Page */}
-      <LatestBlogsSection blogs={blogs} />
+      <div className="aki-defer-section">
+        <LatestBlogsSection blogs={blogs} />
+      </div>
 
       {/* Act II: Interactive Visual Atlas & Animated Media Gallery */}
-      <VisualAtlasSection />
+      <div className="aki-defer-section">
+        <VisualAtlasSection />
+      </div>
 
       {/* Act III & IV: Execution Chronicle Flow & Engineering FAQ */}
-      <WorkflowChronicleSection />
+      <div className="aki-defer-section">
+        <WorkflowChronicleSection />
+      </div>
       </main>
 
       {/* Signature Unique Interactive AKI Footer */}
-      <UniqueAkiFooter iceTheme={iceTheme} />
+      <div className="aki-defer-section">
+        <UniqueAkiFooter iceTheme={iceTheme} />
+      </div>
 
       {/* Fixed Lower-Left Real-Life Cute Character (Moves Along With Scroll, No Box) */}
       <AkiCompanion iceTheme={iceTheme} />

@@ -55,7 +55,7 @@ export function LandingScene3D({ iceTheme = false }: { iceTheme?: boolean }) {
     );
     camera.position.set(0, 0, 10.5);
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     renderer.setSize(container.clientWidth, container.clientHeight);
     container.appendChild(renderer.domElement);
 
@@ -65,7 +65,7 @@ export function LandingScene3D({ iceTheme = false }: { iceTheme?: boolean }) {
     const bokehTex = createSoftBokehTexture();
 
     // Layer 1: Warm Beige drifting starfield bokeh
-    const nodeCount = isDesktop ? 56 : 32;
+    const nodeCount = isDesktop ? 38 : 22;
     const nodeCoords = new Float32Array(nodeCount * 3);
     const nodeBase: Array<{ x: number; y: number; z: number; sx: number; sy: number; phase: number }> = [];
     for (let i = 0; i < nodeCount; i++) {
@@ -100,7 +100,7 @@ export function LandingScene3D({ iceTheme = false }: { iceTheme?: boolean }) {
     world.add(nodesPoints);
 
     // Layer 2: Ambient secondary violet micro-dust field
-    const dustCount = isDesktop ? 90 : 45;
+    const dustCount = isDesktop ? 56 : 30;
     const dustCoords = new Float32Array(dustCount * 3);
     for (let i = 0; i < dustCount; i++) {
       dustCoords[i * 3] = (Math.random() - 0.5) * 22;
@@ -169,14 +169,18 @@ export function LandingScene3D({ iceTheme = false }: { iceTheme?: boolean }) {
     let raf = 0;
     let t = 0;
     let inView = true;
+    let lastRender = 0;
 
-    const tick = () => {
+    const tick = (now: number) => {
       if (!inView || document.hidden) {
         raf = 0;
         return;
       }
       raf = requestAnimationFrame(tick);
-      t += 0.015;
+      // Cap WebGL background loop to ~36fps for ultra-low GPU overhead
+      if (now - lastRender < 28) return;
+      lastRender = now;
+      t += 0.022;
       pulseEnergy *= 0.94;
 
       const speedMul = 1 + pulseEnergy * 1.4;

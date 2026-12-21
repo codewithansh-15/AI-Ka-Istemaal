@@ -1,4 +1,4 @@
-import { listBlogs, listCalendarEvents, listGoals, listResources, listTasks } from "@/lib/db";
+import { listBlogs, listResources, listTasks } from "@/lib/db";
 import { LandingPage } from "@/components/LandingPage";
 
 export const dynamic = "force-dynamic";
@@ -7,8 +7,6 @@ export default function HomePage() {
   const resources = listResources();
   const blogs = listBlogs();
   const tasks = listTasks();
-  const goals = listGoals();
-  const events = listCalendarEvents();
 
   const softwareLd = {
     "@context": "https://schema.org",
@@ -30,8 +28,8 @@ export default function HomePage() {
         resources={resources}
         blogs={blogs}
         tasks={tasks}
-        goals={goals}
-        events={events}
+        goals={[]}
+        events={[]}
         stats={{
           resourcesCount: resources.length,
           projectsCount: resources.filter((r) => r.domain === "software_project").length,

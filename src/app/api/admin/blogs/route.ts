@@ -1,6 +1,3 @@
-import fs from "node:fs";
-import path from "node:path";
-import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getAdminSessionFromRequest } from "@/lib/admin-auth";
@@ -12,13 +9,8 @@ import { validateSafeUrl } from "@/lib/validation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_BLOG_IMAGE_BYTES = 4 * 1024 * 1024; // 4 MB
-const MIME_TO_EXT: Record<string, string> = {
-  "image/png": "png",
-  "image/jpeg": "jpg",
-  "image/gif": "gif",
-  "image/webp": "webp",
-};
+const MAX_BLOG_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB verified inline image
+const ALLOWED_IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
 
 export async function GET(request: NextRequest) {
   if (!getAdminSessionFromRequest(request)) {
@@ -58,19 +50,15 @@ export async function POST(request: NextRequest) {
 
       if (file instanceof File && file.size > 0) {
         if (file.size > MAX_BLOG_IMAGE_BYTES) {
-          return NextResponse.json({ error: "Blog image must be 4 MB or smaller." }, { status: 400 });
+          return NextResponse.json({ error: "Blog image must be 2 MB or smaller." }, { status: 400 });
         }
         const buf = Buffer.from(await file.arrayBuffer());
         const verifiedMime = detectVerifiedImageMime(buf);
-        if (!verifiedMime || !MIME_TO_EXT[verifiedMime]) {
+        if (!verifiedMime || !ALLOWED_IMAGE_MIMES.has(verifiedMime)) {
           return NextResponse.json({ error: "Only valid PNG, JPEG, GIF, or WEBP images are allowed." }, { status: 400 });
         }
-        const ext = MIME_TO_EXT[verifiedMime];
-        const filename = `blog-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${ext}`;
-        const uploadDir = path.join(process.cwd(), "public", "uploads", "blogs");
-        fs.mkdirSync(uploadDir, { recursive: true });
-        fs.writeFileSync(path.join(uploadDir, filename), buf);
-        imageUrl = `/uploads/blogs/${filename}`;
+        // Store verified inline data URI so uploaded images render immediately on both localhost & Vercel serverless
+        imageUrl = `data:${verifiedMime};base64,${buf.toString("base64")}`;
       } else if (externalImg) {
         imageUrl = validateSafeUrl(externalImg, true);
       }

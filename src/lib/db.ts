@@ -2422,8 +2422,8 @@ export function createBlog(input: {
   const now = new Date().toISOString();
   const id = `blog-${crypto.randomBytes(5).toString("hex")}`;
   const title = input.title.trim().slice(0, 180);
-  const description = input.description.trim().slice(0, 8000);
-  const imageUrl = (input.imageUrl ?? "").trim().slice(0, 1000);
+  const description = input.description.trim().slice(0, 12_000);
+  const imageUrl = (input.imageUrl ?? "").trim().slice(0, 4_000_000);
   const postedBy = (input.postedBy?.trim() || "Ansh").slice(0, 80);
 
   db.prepare(

@@ -81,7 +81,7 @@ export async function createBlogPersistent(input: {
   const item: BlogPostItem = {
     id: `blog-${crypto.randomBytes(5).toString("hex")}`,
     title: input.title.trim().slice(0, 180),
-    description: input.description.trim().slice(0, 12_000),
+    description: input.description.trim().slice(0, 5000),
     imageUrl: (input.imageUrl ?? "").trim().slice(0, 4_000_000),
     postedBy: (input.postedBy?.trim() || "Ansh").slice(0, 80),
     views: 0,

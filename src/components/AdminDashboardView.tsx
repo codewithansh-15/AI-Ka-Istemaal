@@ -691,15 +691,31 @@ export function AdminDashboardView() {
             </div>
 
             <div>
-              <label className="block font-mono-tech text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
-                Description *
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="block font-mono-tech text-[11px] uppercase tracking-wider text-[var(--text-secondary)]">
+                  Description *
+                </label>
+                {category === "blogs" && (
+                  <span
+                    className={`font-mono-tech text-[10px] ${
+                      description.length >= 4800 ? "text-amber-300" : "text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {description.length.toLocaleString()} / 5,000 chars
+                  </span>
+                )}
+              </div>
               <textarea
                 required
-                rows={4}
+                rows={category === "blogs" ? 7 : 4}
+                maxLength={category === "blogs" ? 5000 : 1200}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder={`Write a clear description for this ${activeCategoryMeta.singular.toLowerCase()}...`}
+                placeholder={
+                  category === "blogs"
+                    ? "Write your full blog post (up to 5,000 characters)..."
+                    : `Write a clear description for this ${activeCategoryMeta.singular.toLowerCase()}...`
+                }
                 className="mt-1.5 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)] px-3.5 py-2.5 text-sm outline-none focus:border-[var(--accent-primary)]"
               />
             </div>

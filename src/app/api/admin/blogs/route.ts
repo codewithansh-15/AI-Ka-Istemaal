@@ -103,6 +103,9 @@ export async function POST(request: NextRequest) {
     if (!description || description.length < 6) {
       return NextResponse.json({ error: "Blog description is required." }, { status: 400 });
     }
+    if (description.length > 5000) {
+      return NextResponse.json({ error: "Blog description must be 5,000 characters or fewer." }, { status: 400 });
+    }
 
     const item = await createBlogPersistent({ title, description, imageUrl, postedBy });
     revalidatePath("/");

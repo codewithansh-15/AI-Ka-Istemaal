@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createResource, listResources } from "@/lib/db";
+import { getResourcesPersistent, isCloudBlobEnabled } from "@/lib/cloud-store";
 import { CreateResourceSchema } from "@/lib/schemas";
 import { checkRateLimit, rateLimitResponse, toSafeErrorMessage, verifyApiAuth, verifySameOrigin } from "@/lib/security";
 import { getIdempotentResponse, setIdempotentResponse } from "@/lib/validation";
@@ -16,7 +17,20 @@ export async function GET(request: NextRequest) {
   const q = searchParams.get("q") ?? undefined;
   const pinnedOnly = searchParams.get("pinned") === "true";
 
-  const items = listResources({ domain, q, pinnedOnly });
+  let items = isCloudBlobEnabled() ? await getResourcesPersistent() : listResources({ domain, q, pinnedOnly });
+  if (isCloudBlobEnabled()) {
+    if (domain) items = items.filter((r) => r.domain === domain);
+    if (pinnedOnly) items = items.filter((r) => r.isPinned);
+    if (q) {
+      const needle = q.toLowerCase();
+      items = items.filter(
+        (r) =>
+          r.title.toLowerCase().includes(needle) ||
+          r.subtitle.toLowerCase().includes(needle) ||
+          r.tags.some((t) => t.toLowerCase().includes(needle))
+      );
+    }
+  }
   return NextResponse.json({ items });
 }
 

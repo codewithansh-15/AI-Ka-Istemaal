@@ -4,7 +4,13 @@ import crypto from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getAdminSessionFromRequest } from "@/lib/admin-auth";
-import { createResource, deleteResource, listResources } from "@/lib/db";
+import {
+  createResourcePersistent,
+  deleteResourcePersistent,
+  getResourcesPersistent,
+  isCloudBlobEnabled,
+  uploadAssetToCloudBlob,
+} from "@/lib/cloud-store";
 import { checkRateLimit, toSafeErrorMessage, verifySameOrigin } from "@/lib/security";
 import { detectVerifiedImageMime } from "@/lib/ai-tools";
 import { validateSafeUrl } from "@/lib/validation";
@@ -54,7 +60,7 @@ export async function GET(request: NextRequest) {
   }
   const { searchParams } = new URL(request.url);
   const category = searchParams.get("category")?.trim();
-  const all = listResources();
+  const all = await getResourcesPersistent();
   const items =
     category && category !== "all" && ALLOWED_ADMIN_DOMAINS.includes(category as ResourceDomain)
       ? all.filter((r) => r.domain === category)
@@ -113,7 +119,16 @@ export async function POST(request: NextRequest) {
         if (!verifiedMime || !MIME_TO_EXT[verifiedMime]) {
           return NextResponse.json({ error: "Only valid PNG, JPEG, GIF, or WEBP images are allowed." }, { status: 400 });
         }
-        imageUrl = `data:${verifiedMime};base64,${buf.toString("base64")}`;
+        if (isCloudBlobEnabled()) {
+          imageUrl = await uploadAssetToCloudBlob({
+            folder: "items",
+            ext: MIME_TO_EXT[verifiedMime],
+            contentType: verifiedMime,
+            buffer: buf,
+          });
+        } else {
+          imageUrl = `data:${verifiedMime};base64,${buf.toString("base64")}`;
+        }
       } else if (externalImg) {
         imageUrl = validateSafeUrl(externalImg, true);
       }
@@ -132,22 +147,41 @@ export async function POST(request: NextRequest) {
           buf[3] === 0x46 &&
           buf[4] === 0x2d;
 
-        const uploadDir = path.join(process.cwd(), "public", "uploads", "skills");
-        fs.mkdirSync(uploadDir, { recursive: true });
-
         if (isPdfMagic) {
-          const filename = `skill-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.pdf`;
-          fs.writeFileSync(path.join(uploadDir, filename), buf);
-          uploadedSkillUrl = `/uploads/skills/${filename}`;
+          if (isCloudBlobEnabled()) {
+            uploadedSkillUrl = await uploadAssetToCloudBlob({
+              folder: "skills",
+              ext: "pdf",
+              contentType: "application/pdf",
+              buffer: buf,
+            });
+          } else {
+            const uploadDir = path.join(process.cwd(), "public", "uploads", "skills");
+            fs.mkdirSync(uploadDir, { recursive: true });
+            const filename = `skill-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.pdf`;
+            fs.writeFileSync(path.join(uploadDir, filename), buf);
+            uploadedSkillUrl = `/uploads/skills/${filename}`;
+          }
           assetType = "PDF";
           fileSizeLabel = formatBytesLabel(buf.length);
         } else if (lowerName.endsWith(".md") || skillFile.type === "text/markdown" || skillFile.type === "text/plain") {
           if (buf.includes(0x00)) {
             return NextResponse.json({ error: "Invalid markdown file content." }, { status: 400 });
           }
-          const filename = `skill-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.md`;
-          fs.writeFileSync(path.join(uploadDir, filename), buf);
-          uploadedSkillUrl = `/uploads/skills/${filename}`;
+          if (isCloudBlobEnabled()) {
+            uploadedSkillUrl = await uploadAssetToCloudBlob({
+              folder: "skills",
+              ext: "md",
+              contentType: "text/markdown; charset=utf-8",
+              buffer: buf,
+            });
+          } else {
+            const uploadDir = path.join(process.cwd(), "public", "uploads", "skills");
+            fs.mkdirSync(uploadDir, { recursive: true });
+            const filename = `skill-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.md`;
+            fs.writeFileSync(path.join(uploadDir, filename), buf);
+            uploadedSkillUrl = `/uploads/skills/${filename}`;
+          }
           assetType = "SKILL.MD";
           fileSizeLabel = formatBytesLabel(buf.length);
           snippet = buf.toString("utf8").slice(0, 280);
@@ -198,12 +232,11 @@ export async function POST(request: NextRequest) {
       .filter(Boolean)
       .slice(0, 6);
 
-    const item = createResource({
+    const item = await createResourcePersistent({
       domain,
       title: title.slice(0, 120),
       subtitle: description.slice(0, 400),
       url: safeUrl,
-      status: "active",
       tags: stackList.length > 0 ? stackList : [domain === "digital_resource" ? assetType || "Skill" : "Featured"],
       metadata: {
         stack: stackList.length > 0 ? stackList : ["Featured"],
@@ -235,7 +268,7 @@ export async function DELETE(request: NextRequest) {
   if (!id) {
     return NextResponse.json({ error: "Item id is required" }, { status: 400 });
   }
-  const deleted = deleteResource(id, true);
+  const deleted = await deleteResourcePersistent(id);
   if (!deleted) {
     return NextResponse.json({ error: "Item not found" }, { status: 404 });
   }

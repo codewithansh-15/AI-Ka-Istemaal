@@ -1,7 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { getAdminSessionFromRequest } from "@/lib/admin-auth";
-import { createBlog, deleteBlog, listBlogs } from "@/lib/db";
+import {
+  createBlogPersistent,
+  deleteBlogPersistent,
+  getBlogsPersistent,
+  isCloudBlobEnabled,
+  uploadAssetToCloudBlob,
+} from "@/lib/cloud-store";
 import { checkRateLimit, toSafeErrorMessage, verifySameOrigin } from "@/lib/security";
 import { detectVerifiedImageMime } from "@/lib/ai-tools";
 import { validateSafeUrl } from "@/lib/validation";
@@ -9,14 +15,19 @@ import { validateSafeUrl } from "@/lib/validation";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const MAX_BLOG_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB verified inline image
-const ALLOWED_IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+const MAX_BLOG_IMAGE_BYTES = 2 * 1024 * 1024;
+const MIME_TO_EXT: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/gif": "gif",
+  "image/webp": "webp",
+};
 
 export async function GET(request: NextRequest) {
   if (!getAdminSessionFromRequest(request)) {
     return NextResponse.json({ error: "Admin authentication required" }, { status: 401 });
   }
-  const items = listBlogs();
+  const items = await getBlogsPersistent();
   const totalViews = items.reduce((acc, b) => acc + b.views, 0);
   return NextResponse.json({ items, totalViews });
 }
@@ -54,11 +65,19 @@ export async function POST(request: NextRequest) {
         }
         const buf = Buffer.from(await file.arrayBuffer());
         const verifiedMime = detectVerifiedImageMime(buf);
-        if (!verifiedMime || !ALLOWED_IMAGE_MIMES.has(verifiedMime)) {
+        if (!verifiedMime || !MIME_TO_EXT[verifiedMime]) {
           return NextResponse.json({ error: "Only valid PNG, JPEG, GIF, or WEBP images are allowed." }, { status: 400 });
         }
-        // Store verified inline data URI so uploaded images render immediately on both localhost & Vercel serverless
-        imageUrl = `data:${verifiedMime};base64,${buf.toString("base64")}`;
+        if (isCloudBlobEnabled()) {
+          imageUrl = await uploadAssetToCloudBlob({
+            folder: "blogs",
+            ext: MIME_TO_EXT[verifiedMime],
+            contentType: verifiedMime,
+            buffer: buf,
+          });
+        } else {
+          imageUrl = `data:${verifiedMime};base64,${buf.toString("base64")}`;
+        }
       } else if (externalImg) {
         imageUrl = validateSafeUrl(externalImg, true);
       }
@@ -85,7 +104,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Blog description is required." }, { status: 400 });
     }
 
-    const item = createBlog({ title, description, imageUrl, postedBy });
+    const item = await createBlogPersistent({ title, description, imageUrl, postedBy });
     revalidatePath("/");
     revalidatePath("/blogs");
     return NextResponse.json({ item }, { status: 201 });
@@ -106,7 +125,7 @@ export async function DELETE(request: NextRequest) {
   if (!id) {
     return NextResponse.json({ error: "Blog id is required" }, { status: 400 });
   }
-  const ok = deleteBlog(id);
+  const ok = await deleteBlogPersistent(id);
   if (!ok) {
     return NextResponse.json({ error: "Blog not found" }, { status: 404 });
   }

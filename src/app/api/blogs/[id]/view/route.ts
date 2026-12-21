@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { incrementBlogViews } from "@/lib/db";
+import { incrementBlogViewsPersistent } from "@/lib/cloud-store";
 import { checkRateLimit } from "@/lib/security";
 
 export const runtime = "nodejs";
@@ -14,7 +14,7 @@ export async function POST(request: NextRequest, context: { params: Promise<{ id
   if (!rl.allowed) {
     return NextResponse.json({ ok: true, throttled: true });
   }
-  const updated = incrementBlogViews(id);
+  const updated = await incrementBlogViewsPersistent(id);
   if (!updated) {
     return NextResponse.json({ error: "Blog not found" }, { status: 404 });
   }

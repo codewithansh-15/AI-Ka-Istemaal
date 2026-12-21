@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { listBlogs } from "@/lib/db";
+import { getBlogsPersistent } from "@/lib/cloud-store";
 import { BlogsView } from "@/components/BlogsView";
 
 export const metadata: Metadata = {
@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
-export default function BlogsPage() {
-  const initialBlogs = listBlogs();
+export default async function BlogsPage() {
+  const initialBlogs = await getBlogsPersistent();
   return <BlogsView initialBlogs={initialBlogs} />;
 }

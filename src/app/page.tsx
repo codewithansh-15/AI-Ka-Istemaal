@@ -1,11 +1,11 @@
-import { listBlogs, listResources, listTasks } from "@/lib/db";
+import { listTasks } from "@/lib/db";
+import { getBlogsPersistent, getResourcesPersistent } from "@/lib/cloud-store";
 import { LandingPage } from "@/components/LandingPage";
 
 export const dynamic = "force-dynamic";
 
-export default function HomePage() {
-  const resources = listResources();
-  const blogs = listBlogs();
+export default async function HomePage() {
+  const [resources, blogs] = await Promise.all([getResourcesPersistent(), getBlogsPersistent()]);
   const tasks = listTasks();
 
   const softwareLd = {

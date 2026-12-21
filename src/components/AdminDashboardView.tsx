@@ -123,6 +123,65 @@ function broadcastLiveSync(category: AdminCategoryId) {
   }
 }
 
+async function parseJsonSafe<T>(res: Response): Promise<T & { error?: string }> {
+  const text = await res.text();
+  try {
+    return JSON.parse(text) as T & { error?: string };
+  } catch {
+    return {
+      error: text.trim().slice(0, 180) || `Server responded with HTTP ${res.status}`,
+    } as T & { error?: string };
+  }
+}
+
+/**
+ * Automatically resizes & compresses large cover photos (e.g. 5-15MB phone/camera shots)
+ * into crisp <= 1400px WebP/JPEG (~80-250KB) so uploads succeed in milliseconds on Vercel & localhost.
+ */
+async function compressImageForUpload(file: File): Promise<File> {
+  if (file.type === "image/gif" || file.size <= 350 * 1024) {
+    return file;
+  }
+  if (typeof window === "undefined" || typeof document === "undefined") {
+    return file;
+  }
+  try {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result ?? ""));
+      reader.onerror = () => reject(new Error("Read failed"));
+      reader.readAsDataURL(file);
+    });
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error("Image decode failed"));
+      el.src = dataUrl;
+    });
+
+    const maxDim = 1400;
+    const scale = Math.min(1, maxDim / Math.max(img.width, img.height, 1));
+    const width = Math.max(1, Math.round(img.width * scale));
+    const height = Math.max(1, Math.round(img.height * scale));
+
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(img, 0, 0, width, height);
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), "image/jpeg", 0.84)
+    );
+    if (!blob || blob.size >= file.size) return file;
+    const safeName = file.name.replace(/\.[^.]+$/, "") + ".jpg";
+    return new File([blob], safeName, { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
+}
+
 export function AdminDashboardView() {
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [authenticated, setAuthenticated] = useState(false);
@@ -287,20 +346,22 @@ export function AdminDashboardView() {
     setSaving(true);
     const t0 = performance.now();
     try {
+      const preparedImage = imageFile ? await compressImageForUpload(imageFile) : null;
+
       if (category === "blogs") {
         const form = new FormData();
         form.append("title", title);
         form.append("description", description);
         form.append("postedBy", publishedBy || "Ansh");
-        if (imageFile) {
-          form.append("image", imageFile);
+        if (preparedImage) {
+          form.append("image", preparedImage);
         } else if (imageUrl.trim()) {
           form.append("imageUrl", imageUrl.trim());
         }
-        const res = await fetch("/api/admin/blogs", { method: "POST", body: form });
-        const data = (await res.json()) as { item?: BlogPostItem; error?: string };
+        const res = await fetch("/api/admin/blogs", { method: "POST", body: form, credentials: "same-origin" });
+        const data = await parseJsonSafe<{ item?: BlogPostItem }>(res);
         if (!res.ok || !data.item) {
-          setErrorMsg(data.error ?? "Could not publish blog.");
+          setErrorMsg(data.error ?? `Could not publish blog (HTTP ${res.status}).`);
           return;
         }
         setBlogs((prev) => [data.item!, ...prev]);
@@ -322,16 +383,16 @@ export function AdminDashboardView() {
         }
         form.append("publishedBy", publishedBy || "Ansh");
         form.append("stack", tags);
-        if (imageFile) {
-          form.append("image", imageFile);
+        if (preparedImage) {
+          form.append("image", preparedImage);
         } else if (imageUrl.trim()) {
           form.append("imageUrl", imageUrl.trim());
         }
 
-        const res = await fetch("/api/admin/projects", { method: "POST", body: form });
-        const data = (await res.json()) as { item?: ResourceItem; error?: string };
+        const res = await fetch("/api/admin/projects", { method: "POST", body: form, credentials: "same-origin" });
+        const data = await parseJsonSafe<{ item?: ResourceItem }>(res);
         if (!res.ok || !data.item) {
-          setErrorMsg(data.error ?? `Could not publish ${activeCategoryMeta.singular.toLowerCase()}.`);
+          setErrorMsg(data.error ?? `Could not publish ${activeCategoryMeta.singular.toLowerCase()} (HTTP ${res.status}).`);
           return;
         }
         setResources((prev) => [data.item!, ...prev]);
@@ -342,8 +403,12 @@ export function AdminDashboardView() {
           `${activeCategoryMeta.singular} published live in ${ms}ms! Now visible on ${activeCategoryMeta.targetLabel}.`
         );
       }
-    } catch {
-      setErrorMsg("Network error while publishing.");
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error && err.message
+          ? `Upload failed: ${err.message}`
+          : "Unable to reach the server. Please check your connection and try again."
+      );
     } finally {
       setSaving(false);
     }

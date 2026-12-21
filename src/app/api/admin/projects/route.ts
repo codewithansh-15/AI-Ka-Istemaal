@@ -113,12 +113,7 @@ export async function POST(request: NextRequest) {
         if (!verifiedMime || !MIME_TO_EXT[verifiedMime]) {
           return NextResponse.json({ error: "Only valid PNG, JPEG, GIF, or WEBP images are allowed." }, { status: 400 });
         }
-        const ext = MIME_TO_EXT[verifiedMime];
-        const filename = `item-${Date.now()}-${crypto.randomBytes(4).toString("hex")}.${ext}`;
-        const uploadDir = path.join(process.cwd(), "public", "uploads", "items");
-        fs.mkdirSync(uploadDir, { recursive: true });
-        fs.writeFileSync(path.join(uploadDir, filename), buf);
-        imageUrl = `/uploads/items/${filename}`;
+        imageUrl = `data:${verifiedMime};base64,${buf.toString("base64")}`;
       } else if (externalImg) {
         imageUrl = validateSafeUrl(externalImg, true);
       }
